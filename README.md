@@ -45,7 +45,53 @@ The optional `create_dashboard.py` utility creates a private host-scoped dashboa
 
 ### Screenshots
 
-Live dashboard screenshots will be added after a fresh browser capture and privacy review. The validation dashboard is more extensive than the portable dashboard shipped here; any screenshots of it will be identified accordingly.
+Captured from the extended live validation dashboard running on a QNAP TS-h886 with QTS 5.2.11.3661 and Zabbix 8.0.0. These are real monitoring values, not mockups. The portable dashboard included in the template is adapted from this installation; some site-specific widgets are not included.
+
+#### Overview
+
+Live CPU, memory and storage gauges, disk health and operational monitoring.
+
+[![QNAP operations overview with gauges and honeycomb widgets](01-overview.png)](01-overview.png)
+
+#### Interactive disk health
+
+Color-coded SMART status and temperature hives provide an at-a-glance view of individual drives. Colors change dynamically according to the latest values and configured display thresholds.
+
+[![Disk health and temperature honeycombs](03-disk-health.png)](03-disk-health.png)
+
+Hover over a honeycomb cell to enlarge it and inspect its value.
+
+[![Honeycomb cell enlarged on hover](08-honeycomb-hover.png)](08-honeycomb-hover.png)
+
+#### Storage and capacity
+
+Physical storage pool allocation and logical volume utilization are displayed separately, with capacity charts and RAID status.
+
+[![Storage and capacity dashboard](02-storage.png)](02-storage.png)
+
+#### CPU and memory
+
+Per-core utilization, memory measurements, temperature and historical trends.
+
+[![CPU and memory dashboard](04-cpu-memory.png)](04-cpu-memory.png)
+
+#### Network
+
+64-bit interface counters, link speeds, throughput and interface errors.
+
+[![Network monitoring dashboard](05-network.png)](05-network.png)
+
+#### SMART explorer
+
+Select a discovered SMART attribute to inspect its latest value and, for numeric metrics, its historical graph.
+
+[![Interactive SMART attribute explorer](06-smart-explorer.png)](06-smart-explorer.png)
+
+#### NVMe health
+
+Dedicated wear, spare capacity and media integrity indicators.
+
+[![NVMe health gauges](07-nvme-health.png)](07-nvme-health.png)
 
 ## Installation
 
