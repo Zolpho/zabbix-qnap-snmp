@@ -4,7 +4,9 @@ A modern, agentless QNAP NAS monitoring template with automatic discovery, detai
 
 Developed and maintained by [zolnode](https://github.com/Zolpho).
 
-**Status: community beta.** The monitoring definitions have been deployed on a real NAS. The portable dashboard is adapted from the live dashboard and requires final browser/import validation.
+**Status: community beta.** Monitoring definitions have been validated on the TS-h886. The original standalone dashboard installer has also successfully created a 43-widget dashboard on a TS-253D. Full cross-model monitoring validation remains ongoing.
+
+[Installation guide](#installation) · [Easy one-file dashboard installer](#option-a--easy-installation-download-one-file) · [Screenshots](#screenshots)
 
 ## Why this template?
 
@@ -95,29 +97,119 @@ Dedicated wear, spare capacity and media integrity indicators.
 
 ## Installation
 
-1. Enable SNMP on QTS and configure an SNMP interface on the Zabbix host. Use SNMPv3 authentication/privacy where supported and appropriate. The current validation used v2c; SNMPv3 has not been tested here.
-2. Download `qnap_qts_by_snmp.yaml` and import it using **Data collection → Templates → Import**.
-3. Link **QNAP QTS by SNMP** to your existing NAS host. Do not clear existing templates or delete historical items during evaluation.
-4. Allow discovery and master-item collection to complete. Check values, unsupported items and the host dashboard.
-5. Review the macros and enable the relevant trigger definitions. All 17 are deliberately disabled in this beta to avoid duplicate alerts during parallel evaluation.
+You need a working Zabbix 8 server and a QNAP NAS with SNMP enabled. No additional software is required on the NAS.
 
-The optional standalone dashboard utility uses only the Python 3 standard library. Keep it beside `dashboard_blueprint.json`. First run a dry-run:
+### Step 1 — Install the monitoring template
 
-```sh
+1. Enable SNMP on QTS and configure the SNMP interface on the Zabbix host. SNMPv3 with authentication and privacy is recommended where supported; the current hardware validation used SNMPv2c.
+2. [Download the template (YAML)](https://raw.githubusercontent.com/Zolpho/zabbix-qnap-snmp/main/qnap_qts_by_snmp.yaml). Save it as `qnap_qts_by_snmp.yaml`, not as a web page.
+3. In Zabbix, open **Data collection → Templates → Import**, select the downloaded YAML file and import it.
+4. Go to **Data collection → Hosts**, open your NAS host and link **QNAP QTS by SNMP**. Keep existing templates linked to preserve historical monitoring.
+5. Allow discovery and master-item collection to complete. Check Latest data and the host dashboard. Review the macros before enabling the relevant trigger definitions. The 17 trigger definitions are initially disabled to avoid duplicate alerts during evaluation.
+
+If the template is already imported, simply link it to the NAS. The embedded dashboard is available under the host without running any script.
+
+### Step 2 — Create a dashboard under All dashboards (optional)
+
+#### Option A — Easy installation: download one file
+
+**Recommended for most users. No Git, repository download or additional Python packages are required.**
+
+The self-contained installer includes the dashboard blueprint and works with Python 3 on Windows, macOS and Linux.
+
+1. Install Python 3 if necessary, from [python.org/downloads](https://www.python.org/downloads/) or your Linux distribution's package manager.
+2. [Download create_dashboard.py](https://raw.githubusercontent.com/Zolpho/zabbix-qnap-snmp/main/create_dashboard.py). Right-click the link, choose **Save link as**, and save the file in your Downloads folder. Make sure the filename ends in `.py`, not `.py.txt`.
+3. In Zabbix, open **Users → API tokens** (or the API tokens page in your user settings, depending on your permissions). Create a short-lived token for an account allowed to read the NAS host, linked template, items and graph prototypes, and create private dashboards. Copy the token somewhere safe for the installation; do not share it.
+4. Open a terminal and run the script using the instructions for your operating system.
+
+**Windows (PowerShell)**
+
+```powershell
+cd "$HOME\Downloads"
+py create_dashboard.py
+```
+
+If the `py` command is unavailable but Python is installed, use `python create_dashboard.py` instead. Use the actual download folder if you saved the file elsewhere.
+
+**macOS / Linux (Terminal)**
+
+```bash
+cd ~/Downloads
+python3 create_dashboard.py
+```
+
+Use the actual download folder if you saved the file elsewhere.
+
+The installer guides you through the rest:
+
+```text
+QNAP Dashboard Installer | Zabbix 8
+
+Zabbix web address (e.g. https://zabbix.example.org): https://zabbix.example.org
+Connected to Zabbix 8.0.0.
+Zabbix API token (hidden):
+
+QNAP hosts with the template linked:
+  1. My QNAP (NAS01)
+
+Select host number (or q to quit): 1
+Host: NAS01
+Dashboard: NAS01 · QNAP Operations (private)
+Resolved 7 pages, 43 widgets.
+Create this dashboard? [y/N]: y
+Created private dashboard: 123
+https://zabbix.example.org/zabbix.php?action=dashboard.view&dashboardid=123
+```
+
+Enter the address of your own Zabbix server, paste your API token at the hidden prompt, choose the NAS, and confirm with `y`. Nothing is created until you confirm. Press Enter at the confirmation prompt to cancel.
+
+Open the link printed by the installer or find the dashboard under **Monitoring → Dashboards → All dashboards**. The dashboard belongs to the API token's user; use that user's Zabbix login to find it.
+
+#### Option B — Standard installation: download the repository
+
+For advanced users, developers and administrators, the original Git and command-line procedure remains supported.
+
+```bash
+git clone https://github.com/Zolpho/zabbix-qnap-snmp.git
+cd zabbix-qnap-snmp
+```
+
+Alternatively, use GitHub's **Code → Download ZIP**, extract it and open a terminal in the extracted folder.
+
+First perform a read-only dry run (replace the example address and technical host name with your own):
+
+```bash
 python3 create_dashboard.py --url https://zabbix.example.org/api_jsonrpc.php --host YOUR_NAS_HOST
 ```
 
-It prompts for a Zabbix API token locally without echoing it. The account needs read access to the host and template items/graphs, and dashboard creation permission for `--apply`. If the dry-run resolves all references, add `--apply` to create a new private dashboard. The utility refuses to overwrite a same-named dashboard. Do not retry blindly after an uncertain API response.
+After successful validation, create the dashboard:
+
+```bash
+python3 create_dashboard.py --url https://zabbix.example.org/api_jsonrpc.php --host YOUR_NAS_HOST --apply
+```
+
+On Windows, use `py` instead of `python3`. The token is requested separately for each run. You can also use interactive mode from the repository, or `--dry-run` for interactive discovery without creation.
+
+The separate `dashboard_blueprint.json` remains in the repository as a readable reference for maintainers. The installer uses its embedded copy and does not fetch additional code or data from GitHub at runtime.
+
+#### Safety and troubleshooting
+
+- The installer uses the supplied Zabbix URL, requires HTTPS (HTTP is accepted only on the local loopback interface), validates TLS certificates, and refuses redirects. It does not store the API token.
+- It creates only a private dashboard, not monitoring items or hosts. It refuses to overwrite an existing same-named dashboard.
+- If no NAS appears, ensure the new template is linked and the API user has access to that host.
+- Missing item or graph references indicate a linkage, discovery or permissions problem. Check the template before retrying.
+- If a creation request times out or is interrupted, check All dashboards before retrying.
+- Revoke the temporary API token when installation is complete.
 
 ## Important compatibility notes
 
-- This beta is validated on one QTS model and firmware. QuTS hero, other models and Zabbix versions are not yet certified.
+- Full monitoring validation covers the TS-h886 on QTS 5.2.11.3661. Dashboard creation has also succeeded on TS-253D (QTS 5.2.10.3577); sensor-by-sensor compatibility remains to be checked. QuTS hero, other models and Zabbix versions are not yet certified.
 - Physical pool free space differs from logical volume free space.
 - The tested firmware reports volume capacities in KiB despite the MIB's byte description. The `{$QNAP.VOL.UNIT}` multiplier defaults to 1024; validate against your NAS before changing it.
 - SMART raw counters and normalized attributes are device-dependent. No generic raw SMART failure score is provided. Negative sentinel readings are unavailable/error, not proof of disk failure or good health.
 - Unused interfaces, missing optional tables and external USB drives can behave differently. Check the data before arming alerts.
 - Current detailed SMART rows are indexed by SNMP discovery index; stable attribute identity across hardware changes needs further validation.
-- The portable dashboard and standalone dashboard utility have passed schema/reference checks, but have not been imported and rendered end-to-end in a clean installation.
+- The original command-line dashboard installer has successfully created a 43-widget dashboard on the TS-253D. The new single-file interactive installer has passed offline tests; live interactive installation and testing on macOS/Windows remain pending.
 - New item history begins when the template is linked; older graphs will not be backfilled automatically.
 
 ## Contributing
