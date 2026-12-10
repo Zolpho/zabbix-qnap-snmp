@@ -201,9 +201,38 @@ The separate `dashboard_blueprint.json` remains in the repository as a readable 
 - If a creation request times out or is interrupted, check All dashboards before retrying.
 - Revoke the temporary API token when installation is complete.
 
+## ARM compatibility revision (RC2 candidate)
+
+This branch is a candidate for retesting the [independent TS-231P2 report](https://github.com/zabbix/community-templates/pull/913#issuecomment-7522456981). It has not yet replaced the release on main or the upstream PR.
+
+| Macro | Default | Purpose |
+|---|---|---|
+| `{$QNAP.VOL.TIMEOUT}` | `15s` | Complete logical-volume SNMP walk session timeout. Adjust per host if needed. |
+| `{$QNAP.VOL.INTERVAL}` | `15m` | Logical-volume master polling interval. Increase on slower devices if necessary. |
+
+The new defaults apply to all hosts unless overridden; existing history, UUIDs, keys and dashboard definitions are preserved. Calculated volume free percentages still use the most recent capacity and free-space samples; they do not imply a fresh SNMP poll. Review sample freshness and trigger behavior before arming alerts.
+
+Optional CPU and enclosure temperature items now reject values outside 1–150 °C, including zero, negative sentinels and nonnumeric readings. Rejected measurements become unsupported with an explanatory error instead of recording an invalid temperature. Previously recorded values are retained. This is expected for absent sensors and does not indicate that the entire NAS or enclosure discovery has failed.
+
+On slower QTS devices, do not execute all 13 SNMP walk masters simultaneously. Allow scheduled polling to complete, or request one master at a time. If volume polling still times out, report timings and firmware/model so a split master or HOST-RESOURCES-MIB alternative can be assessed. Do not assume a generic filesystem-to-volume mapping.
+
+Some QTS firmware may return 32-bit-wrapping values from IF-MIB high-capacity counter OIDs. Zabbix's Change per second step discards decreases, but undetected wraps can undercount traffic. Prefer interfaces confirmed to expose true 64-bit counters and adjust `{$QNAP.IF.MATCHES}` where needed; do not add physical and overlapping virtual interface traffic together. No speculative wrap compensation or OID substitution has been added.
+
+### Independent test report
+
+TS-231P2 (ARM), QTS 5.2.10.3577, Zabbix 8.0.0, SNMPv3 authPriv: original RC1 supported 12 of 13 LLD rules and discovered 201 items; the volume walk master timed out. The contributor independently cross-checked multiple sensor values. The RC2 timeout improvement still requires a live retest on this model.
+
+### RC2 test evidence
+
+- Zabbix 8 native strict schema validation: passed.
+- In-place upgrade through native configuration.import in the isolated Zabbix 8.0.0 Docker lab: passed; all existing item, discovery, prototype, graph and trigger IDs unchanged.
+- Native range validation using 10 lab trapper fixtures with the imported preprocessing steps: passed (4 valid readings stored, 6 invalid readings rejected without recording a value).
+- Read-only checks on both existing NAS deployments: the original volume walk remains supported; observed CPU and enclosure samples were used as fixtures. RC2 has not been deployed to either production NAS.
+- The original RC1 clean-database import remains valid evidence for RC1; a separate fresh-database RC2 import and live ARM retest are still pending.
+
 ## Important compatibility notes
 
-- Full monitoring validation covers the TS-h886 on QTS 5.2.11.3661. Dashboard creation has also succeeded on TS-253D (QTS 5.2.10.3577); sensor-by-sensor compatibility remains to be checked. QuTS hero, other models and Zabbix versions are not yet certified.
+- Full monitoring validation of the original release covers the TS-h886 on QTS 5.2.11.3661. Dashboard creation has also succeeded on TS-253D (QTS 5.2.10.3577); sensor-by-sensor compatibility remains to be checked. QuTS hero, other models and Zabbix versions are not yet certified.
 - Physical pool free space differs from logical volume free space.
 - The tested firmware reports volume capacities in KiB despite the MIB's byte description. The `{$QNAP.VOL.UNIT}` multiplier defaults to 1024; validate against your NAS before changing it.
 - SMART raw counters and normalized attributes are device-dependent. No generic raw SMART failure score is provided. Negative sentinel readings are unavailable/error, not proof of disk failure or good health.
