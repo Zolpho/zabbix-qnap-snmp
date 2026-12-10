@@ -227,8 +227,16 @@ TS-231P2 (ARM), QTS 5.2.10.3577, Zabbix 8.0.0, SNMPv3 authPriv: original RC1 sup
 - Zabbix 8 native strict schema validation: passed.
 - In-place upgrade through native configuration.import in the isolated Zabbix 8.0.0 Docker lab: passed; all existing item, discovery, prototype, graph and trigger IDs unchanged.
 - Native range validation using 10 lab trapper fixtures with the imported preprocessing steps: passed (4 valid readings stored, 6 invalid readings rejected without recording a value).
-- Read-only checks on both existing NAS deployments: the original volume walk remains supported; observed CPU and enclosure samples were used as fixtures. RC2 has not been deployed to either production NAS.
-- The original RC1 clean-database import remains valid evidence for RC1; a separate fresh-database RC2 import and live ARM retest are still pending.
+- Fresh-database import of the exact RC2 YAML: passed on a second isolated Zabbix 8.0.0 / PostgreSQL 17 installation (zero public tables before initialization). All monitoring objects, 17 disabled trigger definitions and the seven-page, 43-widget dashboard verified.
+- Read-only live SNMP checks (2026-12-10), using six sequential Net-SNMP bulk walks per NAS with a 15-second cumulative deadline and no retries:
+
+  | Model | Consistent volume indexes | Cumulative walk duration | CPU temperature |
+  |---|---:|---:|---:|
+  | TS-253D | 1 | 3.276 s | 50 °C |
+  | TS-h886 | 2 | 1.830 s | 65 °C |
+
+  These are point-in-time diagnostic timings of the six RC2 OID columns, not measurements of the native Zabbix combined-walk timeout. Both original production volume masters remain supported. Production configuration was not modified; RC2 has not been deployed on either production host.
+- Live ARM retest is still required to establish whether the 15-second timeout and longer interval resolve the reported TS-231P2 timeout.
 
 ## Important compatibility notes
 
