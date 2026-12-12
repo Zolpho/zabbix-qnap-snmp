@@ -4,7 +4,17 @@ A modern, agentless QNAP NAS monitoring template with automatic discovery, detai
 
 Developed and maintained by [zolnode](https://github.com/Zolpho).
 
-**Status: community beta.** Monitoring definitions have been validated on the TS-h886. The original standalone dashboard installer has also successfully created a 43-widget dashboard on a TS-253D. Full cross-model monitoring validation remains ongoing.
+**Status: RC2 — community beta, independently validated on ARM.** The original template was accepted into the [Zabbix community templates collection](https://github.com/zabbix/community-templates/pull/913). RC2 fixes the reported ARM volume timeout and invalid optional temperature readings. The exact RC2 YAML has passed fresh import and in-place upgrade tests. The upstream RC1 contribution is merged; RC2 requires a follow-up PR.
+
+## Compatibility matrix
+
+| Model | Architecture | Firmware | SNMP | Discovery rules | Evidence |
+|---|---|---|---|---|---|
+| TS-h886 | x86-64 | 5.2.11.3661 | v2c | 13/13 (RC1) | 1,210 discovered items; RC2 live OID checks and lab tests |
+| TS-253D | x86-64 | 5.2.10.3577 | v2c | 13/13 (RC1) | 373 discovered items; RC2 live OID checks and lab tests |
+| TS-231P2 | ARM | 5.2.10.3577 | v3 authPriv | 13/13 (RC2) | Independent RC2 upgrade: five volumes, 30 new supported items; only expected absent temperature sensors unsupported |
+
+Thanks to [@lesiulodz](https://github.com/lesiulodz) for independent ARM and SNMPv3 testing, diagnosis and retesting, and [@Abrosimovs](https://github.com/Abrosimovs) for welcoming and merging the original contribution.
 
 [Installation guide](#installation) · [Easy one-file dashboard installer](#option-a--easy-installation-download-one-file) · [Screenshots](#screenshots)
 
@@ -101,13 +111,13 @@ You need a working Zabbix 8 server and a QNAP NAS with SNMP enabled. No addition
 
 ### Step 1 — Install the monitoring template
 
-1. Enable SNMP on QTS and configure the SNMP interface on the Zabbix host. SNMPv3 with authentication and privacy is recommended where supported; the current hardware validation used SNMPv2c.
+1. Enable SNMP on QTS and configure the SNMP interface on the Zabbix host. SNMPv3 with authentication and privacy is recommended where supported; SNMPv2c has been validated on both x86 models and SNMPv3 authPriv on the TS-231P2.
 2. [Download the template (YAML)](https://raw.githubusercontent.com/Zolpho/zabbix-qnap-snmp/main/qnap_qts_by_snmp.yaml). Save it as `qnap_qts_by_snmp.yaml`, not as a web page.
 3. In Zabbix, open **Data collection → Templates → Import**, select the downloaded YAML file and import it.
 4. Go to **Data collection → Hosts**, open your NAS host and link **QNAP QTS by SNMP**. Keep existing templates linked to preserve historical monitoring.
 5. Allow discovery and master-item collection to complete. Check Latest data and the host dashboard. Review the macros before enabling the relevant trigger definitions. The 17 trigger definitions are initially disabled to avoid duplicate alerts during evaluation.
 
-If the template is already imported, simply link it to the NAS. The embedded dashboard is available under the host without running any script.
+For an existing installation, import the updated YAML with Create missing and Update existing enabled and Delete missing disabled. Back up the current template, review the import preview and preserve existing host links. The embedded dashboard is available under the host without running any script. Existing standalone private dashboards are separate.
 
 ### Step 2 — Create a dashboard under All dashboards (optional)
 
@@ -201,9 +211,9 @@ The separate `dashboard_blueprint.json` remains in the repository as a readable 
 - If a creation request times out or is interrupted, check All dashboards before retrying.
 - Revoke the temporary API token when installation is complete.
 
-## ARM compatibility revision (RC2 candidate)
+## ARM compatibility revision (RC2)
 
-This branch is a candidate for retesting the [independent TS-231P2 report](https://github.com/zabbix/community-templates/pull/913#issuecomment-7522456981). It has not yet replaced the release on main or the upstream PR.
+RC2 addresses the [original independent TS-231P2 report](https://github.com/zabbix/community-templates/pull/913#issuecomment-7522456981) and passed the [independent RC2 retest](https://github.com/zabbix/community-templates/pull/913#issuecomment-7625348788) on 11 December 2026.
 
 | Macro | Default | Purpose |
 |---|---|---|
@@ -212,7 +222,7 @@ This branch is a candidate for retesting the [independent TS-231P2 report](https
 
 The new defaults apply to all hosts unless overridden; existing history, UUIDs, keys and dashboard definitions are preserved. Calculated volume free percentages still use the most recent capacity and free-space samples; they do not imply a fresh SNMP poll. Review sample freshness and trigger behavior before arming alerts.
 
-Optional CPU and enclosure temperature items now reject values outside 1–150 °C, including zero, negative sentinels and nonnumeric readings. Rejected measurements become unsupported with an explanatory error instead of recording an invalid temperature. Previously recorded values are retained. This is expected for absent sensors and does not indicate that the entire NAS or enclosure discovery has failed.
+Optional CPU and enclosure temperature items now reject values outside 1–150 °C, including zero, negative sentinels and nonnumeric readings. Rejected measurements become unsupported with an explanatory error instead of recording an invalid temperature. Previously recorded values are retained, so last-value widgets can still display an old invalid sample until their display is adjusted; discovered enclosure changes may take up to the next LLD heartbeat. This is expected for absent sensors and does not indicate that the entire NAS or enclosure discovery has failed.
 
 On slower QTS devices, do not execute all 13 SNMP walk masters simultaneously. Allow scheduled polling to complete, or request one master at a time. If volume polling still times out, report timings and firmware/model so a split master or HOST-RESOURCES-MIB alternative can be assessed. Do not assume a generic filesystem-to-volume mapping.
 
@@ -220,7 +230,7 @@ Some QTS firmware may return 32-bit-wrapping values from IF-MIB high-capacity co
 
 ### Independent test report
 
-TS-231P2 (ARM), QTS 5.2.10.3577, Zabbix 8.0.0, SNMPv3 authPriv: original RC1 supported 12 of 13 LLD rules and discovered 201 items; the volume walk master timed out. The contributor independently cross-checked multiple sensor values. The RC2 timeout improvement still requires a live retest on this model.
+TS-231P2 (ARM), QTS 5.2.10.3577, Zabbix 8.0.0, SNMPv3 authPriv: original RC1 supported 12 of 13 LLD rules and discovered 201 items; the volume walk master timed out. The contributor independently cross-checked multiple sensor values. The independent RC2 retest (commit `5dca385`) used an in-place upgrade with createMissing/updateExisting enabled and deleteMissing disabled. All existing item and LLD IDs were retained. One manual volume poll and eight consecutive scheduled cycles succeeded without timeout using the default 15s/15m macros. All five volumes were discovered (30 new supported items), all 13 LLD rules supported, and the KiB multiplier matched QTS capacities within 0.01 GiB. Invalid CPU and BOOT/USB temperatures became unsupported as intended; enclosure propagation followed the 1h LLD heartbeat. The main enclosure remained valid, no other new unsupported items appeared, and no degradation of parallel SNMP monitoring was observed during the approximately two-hour test.
 
 ### RC2 test evidence
 
@@ -236,11 +246,12 @@ TS-231P2 (ARM), QTS 5.2.10.3577, Zabbix 8.0.0, SNMPv3 authPriv: original RC1 sup
   | TS-h886 | 2 | 1.830 s | 65 °C |
 
   These are point-in-time diagnostic timings of the six RC2 OID columns, not measurements of the native Zabbix combined-walk timeout. Both original production volume masters remain supported. Production configuration was not modified; RC2 has not been deployed on either production host.
-- Live ARM retest is still required to establish whether the 15-second timeout and longer interval resolve the reported TS-231P2 timeout.
+- Independent live ARM retest: passed, as detailed above. This is model-specific evidence, not a guarantee for all ARM or QTS devices.
+- Exact tested RC2 YAML SHA-256: `c6afb58f59f4ff4958b55103026d5476c33ddc15e2b68cccfdb416787652aad2`.
 
 ## Important compatibility notes
 
-- Full monitoring validation of the original release covers the TS-h886 on QTS 5.2.11.3661. Dashboard creation has also succeeded on TS-253D (QTS 5.2.10.3577); sensor-by-sensor compatibility remains to be checked. QuTS hero, other models and Zabbix versions are not yet certified.
+- Full monitoring validation of the original release covers the TS-h886 on QTS 5.2.11.3661. Dashboard creation has also succeeded on TS-253D (QTS 5.2.10.3577); sensor-by-sensor compatibility remains to be checked. The TS-231P2 RC2 result is documented above. QuTS hero, other models and Zabbix versions are not yet certified.
 - Physical pool free space differs from logical volume free space.
 - The tested firmware reports volume capacities in KiB despite the MIB's byte description. The `{$QNAP.VOL.UNIT}` multiplier defaults to 1024; validate against your NAS before changing it.
 - SMART raw counters and normalized attributes are device-dependent. No generic raw SMART failure score is provided. Negative sentinel readings are unavailable/error, not proof of disk failure or good health.
